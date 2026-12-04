@@ -6,6 +6,7 @@
   <meta name="referrer" content="strict-origin-when-cross-origin" />
   <title>MiniBrowse — 스마트 미니 웹 브라우저</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -112,7 +113,7 @@
   </header>
 
   <!-- 메인 내비게이션 툴바 -->
-  <nav id="nav-toolbar" class="w-full bg-white border-b border-slate-200/90 px-2 sm:px-3 py-2 flex items-center gap-1 sm:gap-2 shrink-0 relative transition-colors duration-300 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+  <nav id="nav-toolbar" class="w-full bg-white border-b border-slate-200/90 px-2 sm:px-3 py-2 flex items-center gap-1 sm:gap-2 shrink-0 relative transition-colors duration-300 shadow-[0_1px_2px_rgba(0,0,0,0.03)] z-30">
     <div class="flex items-center gap-0.5 shrink-0">
       <button id="back-btn" type="button" title="뒤로 가기" disabled class="p-2 rounded-xl text-slate-600 hover:bg-slate-100 disabled:opacity-35 disabled:hover:bg-transparent transition cursor-pointer disabled:cursor-default">
         <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>
@@ -129,7 +130,7 @@
       <button id="official-yt-btn" type="button" title="브라우저 내부에서 YouTube 열기" class="p-2 rounded-xl text-red-600 hover:bg-red-50 transition cursor-pointer inline-flex items-center justify-center">
         <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor"><path d="M21.58 7.19a2.5 2.5 0 0 0-1.76-1.77C18.25 5 12 5 12 5s-6.25 0-7.82.42a2.5 2.5 0 0 0-1.76 1.77C2 8.76 2 12 2 12s0 3.24.42 4.81a2.5 2.5 0 0 0 1.76 1.77C5.75 19 12 19 12 19s6.25 0 7.82-.42a2.5 2.5 0 0 0 1.76-1.77C22 15.24 22 12 22 12s0-3.24-.42-4.81ZM10 15V9l5.2 3-5.2 3Z"/></svg>
       </button>
-      <button id="video-hub-btn" type="button" title="통합 영상 검색 및 재생" class="p-2 rounded-xl text-slate-600 hover:bg-slate-100 transition cursor-pointer">
+      <button id="video-hub-btn" type="button" title="통합 영상 검색 및 재생" class="hidden sm:inline-flex p-2 rounded-xl text-slate-600 hover:bg-slate-100 transition cursor-pointer">
         <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="14" x="3" y="5" rx="2"/><polygon points="10 9 15 12 10 15 10 9" fill="currentColor" stroke="none"/></svg>
       </button>
     </div>
@@ -159,8 +160,8 @@
       </div>
     </form>
 
-    <!-- 우측 툴바 버튼 -->
-    <div class="flex items-center gap-0.5 shrink-0">
+    <!-- 우측 툴바 버튼 (북마크 + 방문기록 + 단축키) -->
+    <div class="flex items-center gap-0.5 sm:gap-1 shrink-0 relative">
       <button id="panel-bookmarks-btn" type="button" title="북마크 목록" class="p-2 rounded-xl text-slate-600 hover:bg-slate-100 transition cursor-pointer">
         <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/></svg>
       </button>
@@ -265,12 +266,20 @@
         HISTORY: 'minibrowse_history_v1',
         BOOKMARKS: 'minibrowse_bookmarks_v1',
         YT_API_KEY: 'minibrowse_yt_api_key_v1',
+        YT_CLIENT_ID: 'minibrowse_yt_client_id_v1',
+        YT_OAUTH_SESSION: 'minibrowse_yt_oauth_v1',
       };
 
       const HOME_URL = 'home://newtab';
       const VIDEO_HUB_URL = 'video://search';
       const THUMB_FALLBACK =
         "data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 480 270'%3E%3Crect width='480' height='270' fill='%231e1b2e'/%3E%3Cpolygon points='215,95 215,175 285,135' fill='%23ef4444'/%3E%3C/svg%3E";
+
+      const GOOGLE_SCOPES = [
+        'https://www.googleapis.com/auth/youtube.readonly',
+        'https://www.googleapis.com/auth/userinfo.profile',
+        'https://www.googleapis.com/auth/userinfo.email',
+      ].join(' ');
 
       const VIDEO_QUICK_TAGS = [
         '아이유',
@@ -287,7 +296,7 @@
         {
           title: 'YouTube',
           url: 'https://www.youtube.com',
-          badge: '공식 UI · 재생',
+          badge: '내 맞춤 피드',
           color: 'bg-red-600 text-white',
           letter: 'YT',
         },
@@ -328,14 +337,21 @@
         },
       ];
 
-      const YT_CATEGORIES = [
-        { id: 'all', label: '전체', apiCatId: '0' },
+      const YT_BASE_CATEGORIES = [
+        { id: 'all', label: '인기 급상승', apiCatId: '0' },
         { id: 'music', label: '음악 · K-POP', apiCatId: '10' },
         { id: 'gaming', label: '게임', apiCatId: '20' },
         { id: 'ent', label: '엔터테인먼트', apiCatId: '24' },
         { id: 'tech', label: '과학 · 테크', apiCatId: '28' },
         { id: 'news', label: '뉴스 · 시사', apiCatId: '25' },
-        { id: 'channels', label: '공식 채널', apiCatId: '' },
+        { id: 'channels', label: '추천 채널', apiCatId: '' },
+      ];
+
+      const YT_PERSONAL_CATEGORIES = [
+        { id: 'for_you', label: '✨ 맞춤 추천', personal: true },
+        { id: 'subscriptions', label: '📺 구독 피드', personal: true },
+        { id: 'liked', label: '👍 좋아요한 영상', personal: true },
+        { id: 'my_playlists', label: '📑 내 재생목록', personal: true },
       ];
 
       const YOUTUBE_LIBRARY = [
@@ -542,16 +558,16 @@
 
       const YT_ENGINES = [
         {
-          id: 'yt_standard',
-          label: 'YT 공식 (표준)',
-          desc: 'youtube.com 공식 플레이어',
-          host: 'https://www.youtube.com',
-        },
-        {
           id: 'yt_nocookie',
-          label: 'YT 공식 (NoCookie)',
+          label: 'YT 보호 (NoCookie)',
           desc: 'youtube-nocookie.com 개인정보 보호 플레이어',
           host: 'https://www.youtube-nocookie.com',
+        },
+        {
+          id: 'yt_standard',
+          label: 'YT 표준',
+          desc: 'youtube.com 표준 플레이어',
+          host: 'https://www.youtube.com',
         },
       ];
 
@@ -583,9 +599,9 @@
 
       const POPULAR_SITES = [
         {
-          name: 'YouTube (공식 UI · 내부 실행)',
+          name: 'YouTube (내 맞춤 피드 · 댓글)',
           url: 'https://www.youtube.com',
-          desc: '영상 설명·댓글·연관 동영상·채널 보기를 지원하는 YouTube 웹 UI',
+          desc: '구글 계정 연동 맞춤 추천, 구독 피드, 좋아요 목록 및 댓글·대댓글 지원',
           keywords: ['유튜브', 'youtube', '유투브', 'yt', '동영상'],
           badge: '내부 실행',
           color: 'bg-red-600 text-white',
@@ -679,12 +695,18 @@
           `<svg class="${cls}" viewBox="0 0 24 24" fill="currentColor"><path d="M21.58 7.19a2.5 2.5 0 0 0-1.76-1.77C18.25 5 12 5 12 5s-6.25 0-7.82.42a2.5 2.5 0 0 0-1.76 1.77C2 8.76 2 12 2 12s0 3.24.42 4.81a2.5 2.5 0 0 0 1.76 1.77C5.75 19 12 19 12 19s6.25 0 7.82-.42a2.5 2.5 0 0 0 1.76-1.77C22 15.24 22 12 22 12s0-3.24-.42-4.81ZM10 15V9l5.2 3-5.2 3Z"/></svg>`,
         key: (cls = 'w-3.5 h-3.5') =>
           `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15.5 7.5 2.3 2.3a1 1 0 0 0 1.4 0l2.1-2.1a1 1 0 0 0 0-1.4L19 4"/><path d="m21 2-9.6 9.6"/><circle cx="7.5" cy="15.5" r="5.5"/></svg>`,
+        googleG: (cls = 'w-3.5 h-3.5') =>
+          `<svg class="${cls}" viewBox="0 0 24 24"><path fill="#4285F4" d="M23.745 12.27c0-.79-.07-1.54-.19-2.27h-11.3v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82Z"/><path fill="#34A853" d="M12.255 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96h-3.98v3.09C3.515 21.3 7.565 24 12.255 24Z"/><path fill="#FBBC05" d="M5.525 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62h-3.98a11.86 11.86 0 0 0 0 10.76l3.98-3.09Z"/><path fill="#EA4335" d="M12.255 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C18.205 1.19 15.495 0 12.255 0c-4.69 0-8.74 2.7-10.71 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96Z"/></svg>`,
         thumbUp: (cls = 'w-4 h-4') =>
           `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 10v12"/><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z"/></svg>`,
         share: (cls = 'w-4 h-4') =>
           `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" x2="12" y1="2" y2="15"/></svg>`,
         checkCircle: (cls = 'w-3.5 h-3.5') =>
           `<svg class="${cls}" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10 10-4.5 10-10S17.5 2 12 2zm-1.9 14.7L6 12.6l1.5-1.5 2.6 2.6 6.4-6.4 1.5 1.5-7.9 7.9z"/></svg>`,
+        chevronDown: (cls = 'w-3.5 h-3.5') =>
+          `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>`,
+        user: (cls = 'w-4 h-4') =>
+          `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>`,
       };
 
       const state = {
@@ -701,8 +723,14 @@
         bookmarks: [],
         ytApiKey: '',
         incognitoYtApiKey: '',
+        ytClientId: '',
+        incognitoYtClientId: '',
+        ytOAuth: null,
+        incognitoYtOAuth: null,
+        ytOAuthPanelOpen: false,
+        ytAccountMenuOpen: false,
         ytApiPanelOpen: false,
-        ytPlayerEngine: 'yt_standard',
+        ytPlayerEngine: 'yt_nocookie',
         ytActiveCategory: 'all',
         ytFiltersOpen: false,
         ytSearchFilters: {
@@ -785,6 +813,8 @@
       const ytApiSearchCache = new Map();
       const ytWatchDetailCache = new Map();
       const ytChannelDetailCache = new Map();
+      const ytRepliesCache = new Map();
+      const ytPersonalizedCache = new Map();
       let jsonpSeq = 1;
 
       function escapeHtml(str = '') {
@@ -893,14 +923,17 @@
           toast.style.opacity = '0';
           toast.style.transform = 'translateY(6px)';
           setTimeout(() => toast.remove(), 260);
-        }, 2500);
+        }, 2600);
       }
 
-      async function fetchWithTimeout(url, timeoutMs = 7000) {
+      async function fetchWithTimeout(url, timeoutMs = 7500, options = {}) {
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), timeoutMs);
         try {
-          const res = await fetch(url, { signal: controller.signal });
+          const res = await fetch(url, {
+            ...options,
+            signal: controller.signal,
+          });
           const data = await res.json().catch(() => null);
           if (!res.ok) {
             const apiMsg =
@@ -961,11 +994,40 @@
         });
       }
 
+      // ===== API 키 & Google OAuth 2.0 상태 관리 =====
       function getEffectiveYtApiKey() {
         if (state.mode === 'incognito') {
           return (state.incognitoYtApiKey || state.ytApiKey || '').trim();
         }
         return (state.ytApiKey || '').trim();
+      }
+
+      function getEffectiveYtClientId() {
+        if (state.mode === 'incognito') {
+          return (state.incognitoYtClientId || state.ytClientId || '').trim();
+        }
+        return (state.ytClientId || '').trim();
+      }
+
+      function getEffectiveYtOAuth() {
+        const session = state.mode === 'incognito' ? state.incognitoYtOAuth : state.ytOAuth;
+        if (!session || !session.accessToken) return null;
+        if (session.expiresAt && Date.now() >= session.expiresAt - 20000) {
+          return { ...session, expired: true };
+        }
+        return { ...session, expired: false };
+      }
+
+      function getValidOAuthToken() {
+        const session = getEffectiveYtOAuth();
+        if (!session || session.expired) return '';
+        return session.accessToken || '';
+      }
+
+      function ytApiFetch(url, timeoutMs = 8000) {
+        const token = getValidOAuthToken();
+        const headers = token ? { Authorization: `Bearer ${token}` } : {};
+        return fetchWithTimeout(url, timeoutMs, { headers });
       }
 
       function saveYtApiKey(rawKey) {
@@ -974,6 +1036,7 @@
         ytApiSearchCache.clear();
         ytWatchDetailCache.clear();
         ytChannelDetailCache.clear();
+        ytRepliesCache.clear();
 
         if (state.mode === 'incognito') {
           state.incognitoYtApiKey = cleaned;
@@ -1001,6 +1064,134 @@
         );
       }
 
+      function saveYtClientId(rawClientId) {
+        const cleaned = (rawClientId || '').trim();
+        if (state.mode === 'incognito') {
+          state.incognitoYtClientId = cleaned;
+          return;
+        }
+        state.ytClientId = cleaned;
+        try {
+          if (cleaned) {
+            localStorage.setItem(STORAGE_KEYS.YT_CLIENT_ID, cleaned);
+          } else {
+            localStorage.removeItem(STORAGE_KEYS.YT_CLIENT_ID);
+          }
+        } catch {}
+      }
+
+      function saveYtOAuthSession(sessionData) {
+        ytPersonalizedCache.clear();
+        if (state.mode === 'incognito') {
+          state.incognitoYtOAuth = sessionData;
+          return;
+        }
+        state.ytOAuth = sessionData;
+        try {
+          if (sessionData) {
+            localStorage.setItem(STORAGE_KEYS.YT_OAUTH_SESSION, JSON.stringify(sessionData));
+          } else {
+            localStorage.removeItem(STORAGE_KEYS.YT_OAUTH_SESSION);
+          }
+        } catch {}
+      }
+
+      function signOutGoogleAccount(tab) {
+        const current = getEffectiveYtOAuth();
+        if (
+          current &&
+          current.accessToken &&
+          window.google &&
+          window.google.accounts &&
+          window.google.accounts.oauth2
+        ) {
+          try {
+            window.google.accounts.oauth2.revoke(current.accessToken, () => {});
+          } catch {}
+        }
+        saveYtOAuthSession(null);
+        state.ytAccountMenuOpen = false;
+        if (['for_you', 'subscriptions', 'liked', 'my_playlists'].includes(state.ytActiveCategory)) {
+          state.ytActiveCategory = 'all';
+        }
+        showToast('Google 계정에서 로그아웃되었습니다', state.mode === 'incognito' ? 'incognito' : 'default');
+        if (tab) renderTabContent(tab, false);
+      }
+
+      function startGoogleOAuthLogin(tab, hintEmail = '') {
+        const clientId = getEffectiveYtClientId();
+        if (!clientId) {
+          state.ytOAuthPanelOpen = true;
+          if (tab) renderTabContent(tab, false);
+          return;
+        }
+
+        if (
+          !window.google ||
+          !window.google.accounts ||
+          !window.google.accounts.oauth2 ||
+          typeof window.google.accounts.oauth2.initTokenClient !== 'function'
+        ) {
+          showToast('Google 로그인 라이브러리를 불러오는 중입니다. 잠시 후 다시 눌러주세요.');
+          return;
+        }
+
+        try {
+          const tokenClient = window.google.accounts.oauth2.initTokenClient({
+            client_id: clientId,
+            scope: GOOGLE_SCOPES,
+            hint: hintEmail || undefined,
+            callback: async (resp) => {
+              if (!resp || resp.error) {
+                const errDesc = resp && resp.error_description ? resp.error_description : (resp && resp.error) || '로그인 취소됨';
+                showToast(`Google 로그인 실패: ${errDesc}`);
+                return;
+              }
+              const accessToken = resp.access_token;
+              const expiresIn = Number(resp.expires_in) || 3500;
+              let user = {
+                name: 'Google 사용자',
+                email: '',
+                picture: '',
+              };
+              try {
+                const profile = await fetchWithTimeout(
+                  'https://www.googleapis.com/oauth2/v3/userinfo',
+                  6000,
+                  { headers: { Authorization: `Bearer ${accessToken}` } }
+                );
+                if (profile) {
+                  user = {
+                    name: profile.name || profile.given_name || 'Google 사용자',
+                    email: profile.email || '',
+                    picture: profile.picture || '',
+                  };
+                }
+              } catch {}
+
+              saveYtOAuthSession({
+                accessToken,
+                expiresAt: Date.now() + expiresIn * 1000,
+                user,
+              });
+              state.ytOAuthPanelOpen = false;
+              state.ytAccountMenuOpen = false;
+              state.ytActiveCategory = 'for_you';
+              showToast(
+                `${user.name}님 환영합니다! 맞춤 동영상 피드를 불러옵니다`,
+                state.mode === 'incognito' ? 'incognito' : 'default'
+              );
+              const active = tab || getActiveTab();
+              if (active) renderTabContent(active, false);
+            },
+          });
+
+          tokenClient.requestAccessToken({ prompt: hintEmail ? '' : 'select_account' });
+        } catch (err) {
+          showToast(`OAuth 오류: ${err && err.message ? err.message : '클라이언트 ID를 확인하세요'}`);
+        }
+      }
+
       function loadPersistentData() {
         try {
           const rawHistory = localStorage.getItem(STORAGE_KEYS.HISTORY);
@@ -1020,6 +1211,20 @@
           state.ytApiKey = (localStorage.getItem(STORAGE_KEYS.YT_API_KEY) || '').trim();
         } catch {
           state.ytApiKey = '';
+        }
+        try {
+          state.ytClientId = (localStorage.getItem(STORAGE_KEYS.YT_CLIENT_ID) || '').trim();
+        } catch {
+          state.ytClientId = '';
+        }
+        try {
+          const rawOAuth = localStorage.getItem(STORAGE_KEYS.YT_OAUTH_SESSION);
+          state.ytOAuth = rawOAuth ? JSON.parse(rawOAuth) : null;
+          if (state.ytOAuth && state.ytOAuth.accessToken && Date.now() < (state.ytOAuth.expiresAt || 0) - 20000) {
+            state.ytActiveCategory = 'for_you';
+          }
+        } catch {
+          state.ytOAuth = null;
         }
       }
 
@@ -1517,6 +1722,8 @@
           if (tabs.length === 0) {
             state.activeIncognitoTabId = null;
             state.incognitoYtApiKey = '';
+            state.incognitoYtClientId = '';
+            state.incognitoYtOAuth = null;
             state.mode = 'normal';
             if (state.normalTabs.length === 0) {
               createTab(HOME_URL, 'normal');
@@ -1602,6 +1809,8 @@
         ytApiSearchCache.clear();
         ytWatchDetailCache.clear();
         ytChannelDetailCache.clear();
+        ytRepliesCache.clear();
+        ytPersonalizedCache.clear();
         els.reloadIcon.classList.add('animate-spin');
         setTimeout(() => els.reloadIcon.classList.remove('animate-spin'), 450);
         renderTabContent(tab, tab.forceIframe);
@@ -1662,7 +1871,7 @@
                       <div class="text-4xl sm:text-5xl font-bold tracking-tight select-none">
                         <span class="text-[#4285F4]">G</span><span class="text-[#EA4335]">o</span><span class="text-[#FBBC05]">o</span><span class="text-[#4285F4]">g</span><span class="text-[#34A853]">l</span><span class="text-[#EA4335]">e</span>
                       </div>
-                      <p class="text-xs text-slate-400 font-medium">MiniBrowse 스마트 검색 · 공식 YouTube UI · 멀티 탭</p>
+                      <p class="text-xs text-slate-400 font-medium">MiniBrowse 스마트 검색 · Google 계정 맞춤 YouTube</p>
                     `
                 }
               </div>
@@ -2281,7 +2490,7 @@
         rerender();
       }
 
-      // ===== 3. YouTube Data API v3 & 공식 YouTube 웹 UI (Watch 2단 / 댓글 / 채널 / 홈 / 검색) =====
+      // ===== 3. YouTube Data API v3 + Google OAuth 맞춤 피드 UI =====
       function getAvatarInitial(name = 'Y') {
         const clean = (name || 'Y').trim();
         return clean ? clean.charAt(0).toUpperCase() : 'Y';
@@ -2317,14 +2526,23 @@
         return new Date(now - delta).toISOString();
       }
 
-      async function fetchYouTubeVideoDetailsMap(videoIds, apiKey) {
+      function buildApiAuthQuerySuffix() {
+        const apiKey = getEffectiveYtApiKey();
+        return apiKey ? `&key=${encodeURIComponent(apiKey)}` : '';
+      }
+
+      function hasYouTubeApiAccess() {
+        return Boolean(getEffectiveYtApiKey() || getValidOAuthToken());
+      }
+
+      async function fetchYouTubeVideoDetailsMap(videoIds) {
         const cleanIds = Array.from(new Set(videoIds.filter(Boolean))).slice(0, 25);
-        if (cleanIds.length === 0 || !apiKey) return new Map();
+        if (cleanIds.length === 0 || !hasYouTubeApiAccess()) return new Map();
         const url =
           `https://www.googleapis.com/youtube/v3/videos?part=contentDetails,statistics` +
-          `&id=${encodeURIComponent(cleanIds.join(','))}&key=${encodeURIComponent(apiKey)}`;
+          `&id=${encodeURIComponent(cleanIds.join(','))}${buildApiAuthQuerySuffix()}`;
         try {
-          const data = await fetchWithTimeout(url, 7000);
+          const data = await ytApiFetch(url, 7000);
           const map = new Map();
           if (data && Array.isArray(data.items)) {
             data.items.forEach((v) => {
@@ -2340,15 +2558,262 @@
         }
       }
 
-      async function fetchYouTubeWatchDetails(videoId, apiKey) {
-        if (!videoId || !apiKey) return null;
+      // Google OAuth 기반 내 구독 채널 목록
+      async function fetchMySubscriptions(oauthToken) {
+        if (!oauthToken) return [];
+        const url =
+          `https://www.googleapis.com/youtube/v3/subscriptions?part=snippet,contentDetails` +
+          `&mine=true&maxResults=25&order=relevance${buildApiAuthQuerySuffix()}`;
+        const data = await fetchWithTimeout(url, 8000, {
+          headers: { Authorization: `Bearer ${oauthToken}` },
+        });
+        const items = data && Array.isArray(data.items) ? data.items : [];
+        return items
+          .map((it) => {
+            const sn = it.snippet || {};
+            const chId = sn.resourceId && sn.resourceId.channelId ? sn.resourceId.channelId : '';
+            if (!chId) return null;
+            const thumbs = sn.thumbnails || {};
+            return {
+              channelId: chId,
+              title: stripHtmlTags(sn.title || '구독 채널'),
+              avatar:
+                (thumbs.medium && thumbs.medium.url) ||
+                (thumbs.default && thumbs.default.url) ||
+                '',
+              uploadsPlaylistId: chId.startsWith('UC') ? `UU${chId.slice(2)}` : '',
+            };
+          })
+          .filter(Boolean);
+      }
+
+      // Google OAuth 기반 구독 채널 최신 업로드 피드
+      async function fetchMySubscriptionFeed(oauthToken) {
+        const subs = await fetchMySubscriptions(oauthToken);
+        const topSubs = subs.slice(0, 8);
+        if (topSubs.length === 0) return { subscriptions: subs, videos: [] };
+
+        const playlistPromises = topSubs.map((sub) => {
+          if (!sub.uploadsPlaylistId) return Promise.resolve([]);
+          const url =
+            `https://www.googleapis.com/youtube/v3/playlistItems?part=snippet,contentDetails` +
+            `&playlistId=${encodeURIComponent(sub.uploadsPlaylistId)}&maxResults=4${buildApiAuthQuerySuffix()}`;
+          return fetchWithTimeout(url, 7000, {
+            headers: { Authorization: `Bearer ${oauthToken}` },
+          })
+            .then((d) => (d && Array.isArray(d.items) ? d.items : []))
+            .catch(() => []);
+        });
+
+        const results = await Promise.all(playlistPromises);
+        const rawVideos = [];
+        const seen = new Set();
+
+        results.flat().forEach((it) => {
+          const sn = it.snippet || {};
+          const vid =
+            (it.contentDetails && it.contentDetails.videoId) ||
+            (sn.resourceId && sn.resourceId.videoId) ||
+            '';
+          if (!vid || seen.has(vid)) return;
+          seen.add(vid);
+          const thumbs = sn.thumbnails || {};
+          rawVideos.push({
+            itemType: 'video',
+            videoId: vid,
+            channelId: sn.channelId || '',
+            title: stripHtmlTags(sn.title || ''),
+            channel: stripHtmlTags(sn.channelTitle || ''),
+            thumb:
+              (thumbs.high && thumbs.high.url) ||
+              (thumbs.medium && thumbs.medium.url) ||
+              `https://i.ytimg.com/vi/${vid}/hqdefault.jpg`,
+            publishedAtMs: sn.publishedAt ? Date.parse(sn.publishedAt) || 0 : 0,
+            publishedText: formatRelativePublished(sn.publishedAt),
+            duration: '',
+            viewsText: '',
+          });
+        });
+
+        rawVideos.sort((a, b) => b.publishedAtMs - a.publishedAtMs);
+        const topVideos = rawVideos.slice(0, 24);
+        const detailsMap = await fetchYouTubeVideoDetailsMap(topVideos.map((v) => v.videoId));
+
+        topVideos.forEach((v) => {
+          const d = detailsMap.get(v.videoId);
+          if (d) {
+            v.duration = d.duration;
+            v.viewsText = d.viewsText;
+          }
+        });
+
+        return {
+          subscriptions: subs,
+          videos: topVideos,
+        };
+      }
+
+      // Google OAuth 기반 좋아요 표시한 동영상
+      async function fetchMyLikedVideos(oauthToken) {
+        if (!oauthToken) return [];
+        const url =
+          `https://www.googleapis.com/youtube/v3/videos?part=snippet,contentDetails,statistics` +
+          `&myRating=like&maxResults=24${buildApiAuthQuerySuffix()}`;
+        const data = await fetchWithTimeout(url, 8000, {
+          headers: { Authorization: `Bearer ${oauthToken}` },
+        });
+        const rawItems = data && Array.isArray(data.items) ? data.items : [];
+        return rawItems.map((v) => {
+          const snippet = v.snippet || {};
+          const thumbs = snippet.thumbnails || {};
+          return {
+            itemType: 'video',
+            videoId: v.id,
+            channelId: snippet.channelId || '',
+            title: stripHtmlTags(snippet.title || '제목 없음'),
+            channel: stripHtmlTags(snippet.channelTitle || 'YouTube'),
+            thumb:
+              (thumbs.high && thumbs.high.url) ||
+              (thumbs.medium && thumbs.medium.url) ||
+              `https://i.ytimg.com/vi/${v.id}/hqdefault.jpg`,
+            duration: parseIso8601Duration(v.contentDetails && v.contentDetails.duration),
+            viewsText: formatKoreanViews(v.statistics && v.statistics.viewCount),
+            publishedText: formatRelativePublished(snippet.publishedAt),
+          };
+        });
+      }
+
+      // Google OAuth 기반 내 재생목록
+      async function fetchMyPlaylists(oauthToken) {
+        if (!oauthToken) return [];
+        const url =
+          `https://www.googleapis.com/youtube/v3/playlists?part=snippet,contentDetails` +
+          `&mine=true&maxResults=24${buildApiAuthQuerySuffix()}`;
+        const data = await fetchWithTimeout(url, 8000, {
+          headers: { Authorization: `Bearer ${oauthToken}` },
+        });
+        const rawItems = data && Array.isArray(data.items) ? data.items : [];
+        return rawItems.map((pl) => {
+          const sn = pl.snippet || {};
+          const thumbs = sn.thumbnails || {};
+          const count = Number(pl.contentDetails && pl.contentDetails.itemCount) || 0;
+          return {
+            itemType: 'playlist',
+            playlistId: pl.id,
+            channelId: sn.channelId || '',
+            title: stripHtmlTags(sn.title || '내 재생목록'),
+            channel: stripHtmlTags(sn.channelTitle || '내 재생목록'),
+            thumb:
+              (thumbs.high && thumbs.high.url) ||
+              (thumbs.medium && thumbs.medium.url) ||
+              THUMB_FALLBACK,
+            duration: `동영상 ${count}개`,
+            viewsText: `동영상 ${count}개`,
+            publishedText: formatRelativePublished(sn.publishedAt),
+          };
+        });
+      }
+
+      // Google OAuth 기반 종합 "내 맞춤 추천" (구독 최신 + 좋아요 취향 기반 추천)
+      async function fetchMyPersonalizedForYou(oauthToken) {
+        const cacheKey = oauthToken.slice(-10);
+        const cached = ytPersonalizedCache.get(cacheKey);
+        if (cached && Date.now() - cached.ts < 4 * 60 * 1000) {
+          return cached.data;
+        }
+
+        const [subFeedRes, likedRes] = await Promise.allSettled([
+          fetchMySubscriptionFeed(oauthToken),
+          fetchMyLikedVideos(oauthToken),
+        ]);
+
+        const subFeed =
+          subFeedRes.status === 'fulfilled' ? subFeedRes.value : { subscriptions: [], videos: [] };
+        const likedVideos = likedRes.status === 'fulfilled' ? likedRes.value : [];
+
+        let tasteVideos = [];
+        if (likedVideos.length > 0) {
+          const seedVideo = likedVideos[0];
+          const seedQuery = stripSearchOperators(seedVideo.channel || seedVideo.title).slice(0, 40);
+          if (seedQuery) {
+            try {
+              const params = new URLSearchParams();
+              params.set('part', 'snippet');
+              params.set('type', 'video');
+              params.set('q', seedQuery);
+              params.set('maxResults', '10');
+              params.set('regionCode', 'KR');
+              params.set('relevanceLanguage', 'ko');
+              const apiKey = getEffectiveYtApiKey();
+              if (apiKey) params.set('key', apiKey);
+
+              const sData = await fetchWithTimeout(
+                `https://www.googleapis.com/youtube/v3/search?${params.toString()}`,
+                7000,
+                { headers: { Authorization: `Bearer ${oauthToken}` } }
+              );
+              const rawSearch = (sData && Array.isArray(sData.items) ? sData.items : []).filter(
+                (it) => it && it.id && it.id.videoId
+              );
+              const detailsMap = await fetchYouTubeVideoDetailsMap(
+                rawSearch.map((it) => it.id.videoId)
+              );
+              tasteVideos = rawSearch.map((it) => {
+                const sn = it.snippet || {};
+                const thumbs = sn.thumbnails || {};
+                const vid = it.id.videoId;
+                const d = detailsMap.get(vid);
+                return {
+                  itemType: 'video',
+                  videoId: vid,
+                  channelId: sn.channelId || '',
+                  title: stripHtmlTags(sn.title || ''),
+                  channel: stripHtmlTags(sn.channelTitle || ''),
+                  thumb:
+                    (thumbs.high && thumbs.high.url) ||
+                    (thumbs.medium && thumbs.medium.url) ||
+                    `https://i.ytimg.com/vi/${vid}/hqdefault.jpg`,
+                  duration: (d && d.duration) || '',
+                  viewsText: (d && d.viewsText) || '',
+                  publishedText: formatRelativePublished(sn.publishedAt),
+                };
+              });
+            } catch {}
+          }
+        }
+
+        const combined = [];
+        const seenIds = new Set();
+        const pushUnique = (item) => {
+          if (!item || !item.videoId || seenIds.has(item.videoId)) return;
+          seenIds.add(item.videoId);
+          combined.push(item);
+        };
+
+        const maxLen = Math.max(subFeed.videos.length, tasteVideos.length, likedVideos.length);
+        for (let i = 0; i < maxLen; i++) {
+          if (subFeed.videos[i]) pushUnique(subFeed.videos[i]);
+          if (tasteVideos[i]) pushUnique(tasteVideos[i]);
+          if (i < 6 && likedVideos[i]) pushUnique(likedVideos[i]);
+        }
+
+        const result = {
+          subscriptions: subFeed.subscriptions,
+          videos: combined.slice(0, 24),
+        };
+        ytPersonalizedCache.set(cacheKey, { ts: Date.now(), data: result });
+        return result;
+      }
+
+      async function fetchYouTubeWatchDetails(videoId) {
+        if (!videoId || !hasYouTubeApiAccess()) return null;
         const cached = ytWatchDetailCache.get(videoId);
         if (cached && Date.now() - cached.ts < 10 * 60 * 1000) return cached.data;
 
         const vUrl =
           `https://www.googleapis.com/youtube/v3/videos?part=snippet,contentDetails,statistics` +
-          `&id=${encodeURIComponent(videoId)}&key=${encodeURIComponent(apiKey)}`;
-        const vData = await fetchWithTimeout(vUrl, 7500);
+          `&id=${encodeURIComponent(videoId)}${buildApiAuthQuerySuffix()}`;
+        const vData = await ytApiFetch(vUrl, 7500);
         const item = vData && Array.isArray(vData.items) ? vData.items[0] : null;
         if (!item) return null;
 
@@ -2360,7 +2825,7 @@
         let subscriberText = '';
         if (channelId) {
           try {
-            const chInfo = await fetchYouTubeChannelMeta(channelId, apiKey);
+            const chInfo = await fetchYouTubeChannelMeta(channelId);
             if (chInfo) {
               channelAvatar = chInfo.avatar;
               subscriberText = chInfo.subscriberText;
@@ -2397,15 +2862,15 @@
         return detail;
       }
 
-      async function fetchYouTubeChannelMeta(channelId, apiKey) {
-        if (!channelId || !apiKey) return null;
+      async function fetchYouTubeChannelMeta(channelId) {
+        if (!channelId || !hasYouTubeApiAccess()) return null;
         const cached = ytChannelDetailCache.get(channelId);
         if (cached && Date.now() - cached.ts < 10 * 60 * 1000) return cached.data;
 
         const cUrl =
           `https://www.googleapis.com/youtube/v3/channels?part=snippet,statistics,contentDetails` +
-          `&id=${encodeURIComponent(channelId)}&key=${encodeURIComponent(apiKey)}`;
-        const cData = await fetchWithTimeout(cUrl, 7500);
+          `&id=${encodeURIComponent(channelId)}${buildApiAuthQuerySuffix()}`;
+        const cData = await ytApiFetch(cUrl, 7500);
         const item = cData && Array.isArray(cData.items) ? cData.items[0] : null;
         if (!item) return null;
 
@@ -2438,24 +2903,31 @@
         return meta;
       }
 
-      async function fetchYouTubeComments(videoId, order = 'relevance', apiKey) {
-        if (!videoId || !apiKey) return { items: [], disabled: false };
-        const url =
+      async function fetchYouTubeComments(videoId, order = 'relevance', pageToken = '') {
+        if (!videoId || !hasYouTubeApiAccess()) return { items: [], disabled: false, nextPageToken: '' };
+        let url =
           `https://www.googleapis.com/youtube/v3/commentThreads?part=snippet` +
           `&videoId=${encodeURIComponent(videoId)}&order=${encodeURIComponent(order)}` +
-          `&maxResults=20&textFormat=plainText&key=${encodeURIComponent(apiKey)}`;
+          `&maxResults=20&textFormat=plainText${buildApiAuthQuerySuffix()}`;
+        if (pageToken) {
+          url += `&pageToken=${encodeURIComponent(pageToken)}`;
+        }
         try {
-          const data = await fetchWithTimeout(url, 7500);
+          const data = await ytApiFetch(url, 7500);
           const raw = data && Array.isArray(data.items) ? data.items : [];
-          const items = raw.map((row) => {
+          const mapped = raw.map((row) => {
             const top =
               row.snippet &&
               row.snippet.topLevelComment &&
               row.snippet.topLevelComment.snippet
                 ? row.snippet.topLevelComment.snippet
                 : {};
+            const topCommentId =
+              (row.snippet && row.snippet.topLevelComment && row.snippet.topLevelComment.id) ||
+              row.id ||
+              Math.random().toString(36).slice(2);
             return {
-              id: row.id || Math.random().toString(36).slice(2),
+              id: topCommentId,
               author: top.authorDisplayName || '사용자',
               authorAvatar: top.authorProfileImageUrl || '',
               authorChannelId:
@@ -2466,18 +2938,48 @@
               replyCount: Number(row.snippet && row.snippet.totalReplyCount) || 0,
             };
           });
-          return { items, disabled: false };
+          return {
+            items: mapped,
+            disabled: false,
+            nextPageToken: data && data.nextPageToken ? data.nextPageToken : '',
+          };
         } catch (err) {
           const msg = (err && err.message ? err.message : '').toLowerCase();
           if (msg.includes('disabled') || err.status === 403) {
-            return { items: [], disabled: true };
+            return { items: [], disabled: true, nextPageToken: '' };
           }
           throw err;
         }
       }
 
-      async function fetchYouTubeRelatedVideos(videoId, queryTitle, apiKey) {
-        if (!apiKey) return [];
+      async function fetchYouTubeCommentReplies(parentId) {
+        if (!parentId || !hasYouTubeApiAccess()) return [];
+        const cached = ytRepliesCache.get(parentId);
+        if (cached) return cached;
+
+        const url =
+          `https://www.googleapis.com/youtube/v3/comments?part=snippet` +
+          `&parentId=${encodeURIComponent(parentId)}&maxResults=25&textFormat=plainText${buildApiAuthQuerySuffix()}`;
+        const data = await ytApiFetch(url, 7500);
+        const raw = data && Array.isArray(data.items) ? data.items : [];
+        const mapped = raw.map((r) => {
+          const sn = r.snippet || {};
+          return {
+            id: r.id || Math.random().toString(36).slice(2),
+            author: sn.authorDisplayName || '사용자',
+            authorAvatar: sn.authorProfileImageUrl || '',
+            authorChannelId: sn.authorChannelId && sn.authorChannelId.value ? sn.authorChannelId.value : '',
+            text: sn.textDisplay || '',
+            likeCount: Number(sn.likeCount) || 0,
+            publishedText: formatRelativePublished(sn.publishedAt),
+          };
+        });
+        ytRepliesCache.set(parentId, mapped);
+        return mapped;
+      }
+
+      async function fetchYouTubeRelatedVideos(videoId, queryTitle) {
+        if (!hasYouTubeApiAccess()) return [];
         const cleanQ = stripSearchOperators(queryTitle || '인기 동영상').slice(0, 60) || '인기 동영상';
         const params = new URLSearchParams();
         params.set('part', 'snippet');
@@ -2486,9 +2988,10 @@
         params.set('maxResults', '14');
         params.set('regionCode', 'KR');
         params.set('relevanceLanguage', 'ko');
-        params.set('key', apiKey);
+        const apiKey = getEffectiveYtApiKey();
+        if (apiKey) params.set('key', apiKey);
 
-        const data = await fetchWithTimeout(
+        const data = await ytApiFetch(
           `https://www.googleapis.com/youtube/v3/search?${params.toString()}`,
           7500
         );
@@ -2496,7 +2999,7 @@
           (it) => it && it.id && it.id.videoId && it.id.videoId !== videoId
         );
         const ids = rawItems.map((it) => it.id.videoId);
-        const detailsMap = await fetchYouTubeVideoDetailsMap(ids, apiKey);
+        const detailsMap = await fetchYouTubeVideoDetailsMap(ids);
 
         return rawItems.slice(0, 12).map((it) => {
           const sn = it.snippet || {};
@@ -2520,17 +3023,17 @@
         });
       }
 
-      async function fetchYouTubeChannelVideos(uploadsPlaylistId, apiKey) {
-        if (!uploadsPlaylistId || !apiKey) return [];
+      async function fetchYouTubeChannelVideos(uploadsPlaylistId) {
+        if (!uploadsPlaylistId || !hasYouTubeApiAccess()) return [];
         const url =
           `https://www.googleapis.com/youtube/v3/playlistItems?part=snippet,contentDetails` +
-          `&playlistId=${encodeURIComponent(uploadsPlaylistId)}&maxResults=18&key=${encodeURIComponent(apiKey)}`;
-        const data = await fetchWithTimeout(url, 8000);
+          `&playlistId=${encodeURIComponent(uploadsPlaylistId)}&maxResults=18${buildApiAuthQuerySuffix()}`;
+        const data = await ytApiFetch(url, 8000);
         const rawItems = data && Array.isArray(data.items) ? data.items : [];
         const videoIds = rawItems
           .map((it) => (it.contentDetails && it.contentDetails.videoId) || (it.snippet && it.snippet.resourceId && it.snippet.resourceId.videoId))
           .filter(Boolean);
-        const detailsMap = await fetchYouTubeVideoDetailsMap(videoIds, apiKey);
+        const detailsMap = await fetchYouTubeVideoDetailsMap(videoIds);
 
         return rawItems
           .map((it) => {
@@ -2560,9 +3063,10 @@
           .filter(Boolean);
       }
 
-      async function fetchYouTubeDataApiSearch(rawQuery, filters, apiKey) {
+      async function fetchYouTubeDataApiSearch(rawQuery, filters) {
         const effectiveQuery = buildEffectiveYouTubeQuery(rawQuery, filters) || rawQuery;
-        const cacheKey = JSON.stringify({ q: effectiveQuery, f: filters, k: apiKey.slice(-6) });
+        const apiKey = getEffectiveYtApiKey();
+        const cacheKey = JSON.stringify({ q: effectiveQuery, f: filters, k: (apiKey || 'oauth').slice(-6) });
         const cached = ytApiSearchCache.get(cacheKey);
         if (cached && Date.now() - cached.ts < 5 * 60 * 1000) {
           return cached.items;
@@ -2574,7 +3078,7 @@
         params.set('maxResults', '18');
         params.set('regionCode', 'KR');
         params.set('relevanceLanguage', 'ko');
-        params.set('key', apiKey);
+        if (apiKey) params.set('key', apiKey);
 
         const order = ['relevance', 'date', 'viewCount', 'rating'].includes(filters.sort)
           ? filters.sort
@@ -2600,13 +3104,13 @@
         }
 
         const searchUrl = `https://www.googleapis.com/youtube/v3/search?${params.toString()}`;
-        const data = await fetchWithTimeout(searchUrl, 8000);
+        const data = await ytApiFetch(searchUrl, 8000);
         const rawItems = data && Array.isArray(data.items) ? data.items : [];
 
         const videoIds = rawItems
           .map((it) => it && it.id && it.id.videoId)
           .filter(Boolean);
-        const detailsMap = await fetchYouTubeVideoDetailsMap(videoIds, apiKey);
+        const detailsMap = await fetchYouTubeVideoDetailsMap(videoIds);
 
         const mapped = rawItems
           .map((it) => {
@@ -2657,8 +3161,9 @@
         return mapped;
       }
 
-      async function fetchYouTubeDataApiTrending(apiCatId, apiKey) {
-        const cacheKey = `${apiCatId || '0'}_${apiKey.slice(-6)}`;
+      async function fetchYouTubeDataApiTrending(apiCatId) {
+        const apiKey = getEffectiveYtApiKey();
+        const cacheKey = `${apiCatId || '0'}_${(apiKey || 'oauth').slice(-6)}`;
         const cached = ytApiTrendingCache.get(cacheKey);
         if (cached && Date.now() - cached.ts < 5 * 60 * 1000) {
           return cached.items;
@@ -2669,13 +3174,13 @@
         params.set('chart', 'mostPopular');
         params.set('regionCode', 'KR');
         params.set('maxResults', '18');
-        params.set('key', apiKey);
+        if (apiKey) params.set('key', apiKey);
         if (apiCatId && apiCatId !== '0') {
           params.set('videoCategoryId', apiCatId);
         }
 
         const url = `https://www.googleapis.com/youtube/v3/videos?${params.toString()}`;
-        const data = await fetchWithTimeout(url, 8000);
+        const data = await ytApiFetch(url, 8000);
         const rawItems = data && Array.isArray(data.items) ? data.items : [];
 
         const mapped = rawItems.map((v) => {
@@ -2755,7 +3260,7 @@
             }
           } catch {}
         }
-        if (meta && !getEffectiveYtApiKey()) {
+        if (meta && !hasYouTubeApiAccess()) {
           const ytInfo = parseYouTubeUrl(tab.url);
           if (ytInfo && ytInfo.videoId === videoId) {
             tab.title = `${meta.title} - YouTube`;
@@ -2763,6 +3268,87 @@
           }
         }
         return meta;
+      }
+
+      // Google OAuth 2.0 설정 및 원클릭 로그인 패널
+      function buildYouTubeOAuthPanelHtml(isDark) {
+        const currentClientId = getEffectiveYtClientId();
+        const originUrl =
+          typeof window !== 'undefined' && window.location && window.location.origin
+            ? window.location.origin
+            : 'https://htz9ztwts-dev.github.io';
+
+        return `
+          <div class="mt-2.5 pt-3 border-t space-y-3 ${
+            isDark ? 'border-purple-500/20' : 'border-slate-200/80'
+          }">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="text-xs font-bold flex items-center gap-1.5 ${
+                isDark ? 'text-purple-100' : 'text-slate-800'
+              }">
+                ${SVG.googleG('w-4 h-4')}
+                <span>Google 계정 로그인 (내 맞춤 동영상 · 구독 피드 · 좋아요 연동)</span>
+              </div>
+              <button
+                type="button"
+                data-yt-close-oauth-panel
+                class="text-xs font-semibold hover:underline cursor-pointer ${
+                  isDark ? 'text-purple-300' : 'text-slate-500'
+                }"
+              >
+                닫기 ✕
+              </button>
+            </div>
+
+            <div class="rounded-xl p-3 text-xs space-y-2 border ${
+              isDark
+                ? 'bg-[#1D1A2E] border-purple-500/25 text-purple-100/90'
+                : 'bg-blue-50/70 border-blue-200/80 text-slate-700'
+            }">
+              <div class="font-bold ${isDark ? 'text-purple-200' : 'text-blue-900'}">
+                Google Cloud에서 OAuth 클라이언트 ID 발급 방법 (1분 소요):
+              </div>
+              <ol class="list-decimal list-inside space-y-1 text-[11px] leading-relaxed">
+                <li>기존 API 키를 만든 <strong>Google Cloud Console → API 및 서비스 → 사용자 인증 정보</strong>로 이동합니다.</li>
+                <li>상단 <strong>[+ 사용자 인증 정보 만들기] → [OAuth 클라이언트 ID]</strong>를 선택합니다.</li>
+                <li>애플리케이션 유형에서 <strong>웹 애플리케이션</strong>을 선택하고, <strong>승인된 자바스크립트 원본</strong>에 아래 주소를 복사해 추가합니다:</li>
+              </ol>
+              <div class="flex items-center gap-2 pt-0.5">
+                <code class="flex-1 px-2.5 py-1.5 rounded-lg font-mono text-[11px] truncate border ${
+                  isDark ? 'bg-[#12101C] border-purple-500/30 text-purple-200' : 'bg-white border-blue-200 text-blue-800'
+                }">${escapeHtml(originUrl)}</code>
+                <button
+                  type="button"
+                  data-yt-copy-origin="${escapeHtml(originUrl)}"
+                  class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-blue-600 hover:bg-blue-700 text-white transition cursor-pointer shrink-0"
+                >
+                  원본 주소 복사
+                </button>
+              </div>
+            </div>
+
+            <form class="yt-oauth-client-form flex flex-wrap items-center gap-2">
+              <input
+                type="text"
+                class="yt-oauth-client-input flex-1 min-w-[220px] px-3 py-1.5 rounded-xl text-xs font-mono border focus:outline-none select-text ${
+                  isDark
+                    ? 'bg-[#211E33] border-purple-500/35 text-white placeholder-purple-300/45 focus:border-purple-400'
+                    : 'bg-slate-50 border-slate-200 text-slate-800 placeholder-slate-400 focus:bg-white focus:border-blue-500'
+                }"
+                value="${escapeHtml(currentClientId)}"
+                placeholder="OAuth 클라이언트 ID 입력 (예: 123456789-xxxx.apps.googleusercontent.com)"
+                autocomplete="off"
+              />
+              <button
+                type="submit"
+                class="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-xl text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 transition cursor-pointer shrink-0 shadow-sm"
+              >
+                ${SVG.googleG('w-3.5 h-3.5 bg-white rounded-full p-0.5')}
+                <span>저장 후 Google 계정 로그인</span>
+              </button>
+            </form>
+          </div>
+        `;
       }
 
       function buildYouTubeApiPanelHtml(isDark) {
@@ -2793,7 +3379,7 @@
                 ${
                   isDark
                     ? '시크릿 모드에서는 메모리에만 임시 유지되며 저장되지 않습니다.'
-                    : '연결 시 실제 YouTube 영상 설명, 좋아요, 댓글, 연관 동영상, 채널 페이지를 모두 불러옵니다.'
+                    : '연결 시 실제 YouTube 영상 설명, 좋아요, 댓글·대댓글, 연관 동영상, 채널 페이지를 모두 불러옵니다.'
                 }
               </span>
             </div>
@@ -2927,21 +3513,24 @@
         `;
       }
 
-      // 실제 YouTube 홈 16:9 그리드 카드
       function renderYouTubeHomeGridHtml(items, isDark) {
         return `
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-4 gap-y-6">
             ${items
               .map((item) => {
+                const isPlaylist = item.itemType === 'playlist' && item.playlistId;
                 const videoId = item.videoId || item.id;
                 const channelId = item.channelId || '';
                 const metaLine = [item.viewsText, item.publishedText].filter(Boolean).join(' · ');
+                const playAttr = isPlaylist
+                  ? `data-yt-playlist="${escapeHtml(item.playlistId)}"`
+                  : `data-yt-play="${escapeHtml(videoId)}"`;
 
                 return `
                   <div class="group flex flex-col">
                     <button
                       type="button"
-                      data-yt-play="${escapeHtml(videoId)}"
+                      ${playAttr}
                       class="relative w-full aspect-video rounded-xl overflow-hidden bg-slate-900 cursor-pointer block text-left"
                     >
                       <img
@@ -2953,7 +3542,11 @@
                       ${
                         item.duration
                           ? `<span class="absolute bottom-2 right-2 px-1.5 py-0.5 rounded text-[11px] font-bold tracking-tight ${
-                              item.duration === 'LIVE' ? 'bg-red-600 text-white' : 'bg-black/85 text-white'
+                              item.duration === 'LIVE'
+                                ? 'bg-red-600 text-white'
+                                : isPlaylist
+                                ? 'bg-indigo-600 text-white'
+                                : 'bg-black/85 text-white'
                             }">${escapeHtml(item.duration)}</span>`
                           : ''
                       }
@@ -2976,7 +3569,7 @@
                       <div class="min-w-0 flex-1">
                         <button
                           type="button"
-                          data-yt-play="${escapeHtml(videoId)}"
+                          ${playAttr}
                           class="text-left block w-full cursor-pointer"
                         >
                           <h3 class="text-[13.5px] font-semibold leading-snug line-clamp-2 group-hover:text-red-500 transition ${
@@ -3014,7 +3607,6 @@
         `;
       }
 
-      // 실제 YouTube 검색 결과 가로형 리스트 카드
       function renderYouTubeSearchListHtml(items, isDark) {
         return `
           <div class="space-y-4">
@@ -3134,10 +3726,10 @@
         `;
       }
 
-      // ===== 3-A. 실제 YouTube 시청(Watch) 2단 레이아웃 =====
+      // ===== 3-A. 실제 YouTube 시청(Watch) 2단 레이아웃 + 댓글·대댓글 =====
       function buildYouTubeWatchScreenHtml(tab, yt, wState) {
         const isDark = tab.isIncognito;
-        const hasApiKey = Boolean(getEffectiveYtApiKey());
+        const hasApi = hasYouTubeApiAccess();
         const effectiveEngineId = getEffectiveYtEngineId(isDark);
         const embedUrl = buildYouTubeEmbedUrl(yt, effectiveEngineId);
         const detail = wState.detail;
@@ -3195,7 +3787,6 @@
           `;
         }).join('');
 
-        // 설명 박스 HTML
         const rawDesc = detail && detail.description ? detail.description : '';
         const tagsHtml =
           detail && detail.tags && detail.tags.length > 0
@@ -3236,25 +3827,24 @@
                 `
                 : `<p class="text-xs ${isDark ? 'text-purple-300/65' : 'text-slate-500'}">
                     ${
-                      hasApiKey
+                      hasApi
                         ? '영상 상세 정보를 불러왔습니다.'
-                        : '상단에서 YouTube Data API v3 키를 등록하면 영상 설명, 조회수, 좋아요 수와 실제 댓글이 표시됩니다.'
+                        : '상단에서 Google 로그인 또는 YouTube Data API v3 키를 등록하면 영상 설명, 조회수, 좋아요 수와 실제 댓글·대댓글이 표시됩니다.'
                     }
                   </p>`
             }
           </div>
         `;
 
-        // 댓글 섹션 HTML
         let commentsSectionHtml = '';
         if (yt.videoId) {
-          if (!hasApiKey) {
+          if (!hasApi) {
             commentsSectionHtml = `
               <div class="rounded-2xl p-4 border flex items-center justify-between gap-3 ${
                 isDark ? 'bg-[#1B1828] border-purple-500/20' : 'bg-white border-slate-200/90'
               }">
                 <div class="text-xs ${isDark ? 'text-purple-200/80' : 'text-slate-600'}">
-                  <strong>댓글 보기:</strong> YouTube Data API v3 키를 연결하면 베스트 댓글과 최신 댓글을 바로 볼 수 있습니다.
+                  <strong>댓글 보기:</strong> Google 로그인 또는 API 키를 연결하면 베스트 댓글과 대댓글을 모두 볼 수 있습니다.
                 </div>
                 <button
                   type="button"
@@ -3263,7 +3853,7 @@
                     isDark ? 'bg-purple-600 hover:bg-purple-500' : 'bg-red-600 hover:bg-red-700'
                   }"
                 >
-                  API 키 연결
+                  연결하기
                 </button>
               </div>
             `;
@@ -3325,6 +3915,10 @@
                           .map((c) => {
                             const expanded = wState.expandedCommentIds.has(c.id);
                             const isLong = c.text.length > 220;
+                            const repliesOpen = wState.openRepliesIds.has(c.id);
+                            const repliesLoading = wState.loadingRepliesIds.has(c.id);
+                            const repliesList = wState.repliesMap.get(c.id) || [];
+
                             return `
                               <div class="flex items-start gap-3">
                                 <button
@@ -3353,13 +3947,89 @@
                                     isDark ? 'text-purple-300/65' : 'text-slate-500'
                                   }">
                                     <span class="inline-flex items-center gap-1">${SVG.thumbUp('w-3.5 h-3.5')} ${c.likeCount > 0 ? formatKoreanCount(c.likeCount) : ''}</span>
-                                    ${c.replyCount > 0 ? `<span class="font-semibold text-sky-500">답글 ${c.replyCount}개</span>` : ''}
+                                    ${
+                                      c.replyCount > 0
+                                        ? `
+                                          <button
+                                            type="button"
+                                            data-yt-toggle-replies="${escapeHtml(c.id)}"
+                                            class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full font-bold text-sky-500 hover:bg-sky-500/10 transition cursor-pointer"
+                                          >
+                                            ${SVG.chevronDown(`w-3.5 h-3.5 transition-transform ${repliesOpen ? 'rotate-180' : ''}`)}
+                                            <span>${repliesOpen ? '답글 숨기기' : `답글 ${c.replyCount}개 보기`}</span>
+                                          </button>
+                                        `
+                                        : ''
+                                    }
                                   </div>
+
+                                  ${
+                                    repliesOpen
+                                      ? `
+                                        <div class="mt-2 pl-3 border-l-2 space-y-3 ${
+                                          isDark ? 'border-purple-500/30' : 'border-slate-200'
+                                        }">
+                                          ${
+                                            repliesLoading
+                                              ? `<div class="flex items-center gap-2 text-xs py-1 ${isDark ? 'text-purple-300' : 'text-slate-500'}">${SVG.spinner('w-3.5 h-3.5 animate-spin')} 답글 불러오는 중...</div>`
+                                              : repliesList.length === 0
+                                              ? `<div class="text-xs ${isDark ? 'text-purple-300/60' : 'text-slate-400'}">표시할 답글이 없습니다.</div>`
+                                              : repliesList
+                                                  .map(
+                                                    (rep) => `
+                                                      <div class="flex items-start gap-2.5">
+                                                        ${renderChannelAvatarHtml(rep.authorAvatar, rep.author, 'w-6 h-6 text-[10px]')}
+                                                        <div class="min-w-0 flex-1 space-y-0.5">
+                                                          <div class="flex items-center gap-2 text-[11px]">
+                                                            <span class="font-bold truncate ${isDark ? 'text-purple-100' : 'text-slate-900'}">${escapeHtml(rep.author)}</span>
+                                                            <span class="${isDark ? 'text-purple-300/55' : 'text-slate-400'}">${escapeHtml(rep.publishedText)}</span>
+                                                          </div>
+                                                          <p class="text-xs leading-relaxed whitespace-pre-line break-words ${
+                                                            isDark ? 'text-purple-50/90' : 'text-slate-800'
+                                                          }">${escapeHtml(rep.text)}</p>
+                                                          ${
+                                                            rep.likeCount > 0
+                                                              ? `<div class="inline-flex items-center gap-1 text-[10px] ${
+                                                                  isDark ? 'text-purple-300/60' : 'text-slate-400'
+                                                                }">${SVG.thumbUp('w-3 h-3')} ${formatKoreanCount(rep.likeCount)}</div>`
+                                                              : ''
+                                                          }
+                                                        </div>
+                                                      </div>
+                                                    `
+                                                  )
+                                                  .join('')
+                                          }
+                                        </div>
+                                      `
+                                      : ''
+                                  }
                                 </div>
                               </div>
                             `;
                           })
                           .join('')}
+
+                        ${
+                          wState.commentsNextPageToken
+                            ? `
+                              <div class="pt-2 flex justify-center">
+                                <button
+                                  type="button"
+                                  data-yt-load-more-comments
+                                  ${wState.commentsLoadingMore ? 'disabled' : ''}
+                                  class="px-5 py-2 rounded-full text-xs font-bold border transition cursor-pointer disabled:opacity-50 ${
+                                    isDark
+                                      ? 'border-purple-500/35 bg-[#1E1B2E] text-purple-100 hover:bg-purple-500/25'
+                                      : 'border-slate-300 bg-white text-slate-800 hover:bg-slate-100'
+                                  }"
+                                >
+                                  ${wState.commentsLoadingMore ? '불러오는 중...' : '댓글 더 보기'}
+                                </button>
+                              </div>
+                            `
+                            : ''
+                        }
                       </div>`
                 }
               </div>
@@ -3367,7 +4037,6 @@
           }
         }
 
-        // 우측 연관 동영상 사이드바 HTML
         const relatedList =
           wState.relatedVideos && wState.relatedVideos.length > 0
             ? wState.relatedVideos
@@ -3466,7 +4135,6 @@
 
         return `
           <div class="w-full max-w-[1440px] mx-auto grid grid-cols-1 lg:grid-cols-12 gap-5 animate-fade-up">
-            <!-- 좌측 메인 컬럼: 플레이어 + 메타정보 + 설명 + 댓글 -->
             <div class="lg:col-span-8 space-y-3.5 min-w-0">
               <div class="w-full aspect-video rounded-2xl overflow-hidden bg-black shadow-xl border ${
                 isDark ? 'border-purple-500/25' : 'border-slate-200/80'
@@ -3486,7 +4154,6 @@
                 isDark ? 'text-white' : 'text-slate-900'
               }">${escapeHtml(videoTitle)}</h1>
 
-              <!-- 채널 정보 & 액션 버튼 바 -->
               <div class="flex flex-wrap items-center justify-between gap-3">
                 <div class="flex items-center gap-3 min-w-0">
                   <button
@@ -3587,7 +4254,6 @@
               ${commentsSectionHtml}
             </div>
 
-            <!-- 우측 추천 동영상 사이드바 -->
             <div class="lg:col-span-4 min-w-0">
               ${relatedSidebarHtml}
             </div>
@@ -3597,17 +4263,22 @@
 
       async function loadYouTubeWatchScreen(tab, yt) {
         const targetUrl = tab.url;
-        const apiKey = getEffectiveYtApiKey();
+        const hasApi = hasYouTubeApiAccess();
 
         const wState = {
           detail: yt.videoId && ytWatchDetailCache.get(yt.videoId) ? ytWatchDetailCache.get(yt.videoId).data : null,
           oembed: yt.videoId ? ytOEmbedCache.get(yt.videoId) || null : null,
           descExpanded: false,
           commentOrder: 'relevance',
-          commentsLoading: Boolean(yt.videoId && apiKey),
+          commentsLoading: Boolean(yt.videoId && hasApi),
+          commentsLoadingMore: false,
           commentsDisabled: false,
+          commentsNextPageToken: '',
           comments: [],
           expandedCommentIds: new Set(),
+          openRepliesIds: new Set(),
+          loadingRepliesIds: new Set(),
+          repliesMap: new Map(),
           relatedVideos: [],
         };
         ytTabWatchStates.set(tab.id, wState);
@@ -3625,7 +4296,7 @@
         renderWatch();
         if (!yt.videoId) return;
 
-        if (!apiKey) {
+        if (!hasApi) {
           const meta = await fetchYouTubeOEmbed(tab, yt.videoId);
           if (meta && tab.url === targetUrl) {
             wState.oembed = meta;
@@ -3635,8 +4306,8 @@
         }
 
         const [detailRes, commentsRes] = await Promise.allSettled([
-          fetchYouTubeWatchDetails(yt.videoId, apiKey),
-          fetchYouTubeComments(yt.videoId, wState.commentOrder, apiKey),
+          fetchYouTubeWatchDetails(yt.videoId),
+          fetchYouTubeComments(yt.videoId, wState.commentOrder),
         ]);
 
         if (tab.url !== targetUrl) return;
@@ -3655,6 +4326,7 @@
         if (commentsRes.status === 'fulfilled') {
           wState.comments = commentsRes.value.items;
           wState.commentsDisabled = commentsRes.value.disabled;
+          wState.commentsNextPageToken = commentsRes.value.nextPageToken || '';
         }
         wState.commentsLoading = false;
         renderWatch();
@@ -3664,7 +4336,7 @@
           (wState.oembed && wState.oembed.title) ||
           '';
         try {
-          const rel = await fetchYouTubeRelatedVideos(yt.videoId, searchSeed, apiKey);
+          const rel = await fetchYouTubeRelatedVideos(yt.videoId, searchSeed);
           if (tab.url === targetUrl && rel.length > 0) {
             wState.relatedVideos = rel;
             renderWatch();
@@ -3747,15 +4419,16 @@
         slot.querySelectorAll('[data-yt-comment-order]').forEach((btn) => {
           btn.addEventListener('click', async () => {
             const order = btn.getAttribute('data-yt-comment-order');
-            const apiKey = getEffectiveYtApiKey();
-            if (!order || order === wState.commentOrder || !apiKey || !yt.videoId) return;
+            if (!order || order === wState.commentOrder || !hasYouTubeApiAccess() || !yt.videoId) return;
             wState.commentOrder = order;
             wState.commentsLoading = true;
+            wState.commentsNextPageToken = '';
             renderWatch();
             try {
-              const res = await fetchYouTubeComments(yt.videoId, order, apiKey);
+              const res = await fetchYouTubeComments(yt.videoId, order);
               wState.comments = res.items;
               wState.commentsDisabled = res.disabled;
+              wState.commentsNextPageToken = res.nextPageToken || '';
             } catch {}
             wState.commentsLoading = false;
             renderWatch();
@@ -3774,6 +4447,53 @@
             renderWatch();
           });
         });
+
+        slot.querySelectorAll('[data-yt-toggle-replies]').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            const parentId = btn.getAttribute('data-yt-toggle-replies');
+            if (!parentId || !hasYouTubeApiAccess()) return;
+
+            if (wState.openRepliesIds.has(parentId)) {
+              wState.openRepliesIds.delete(parentId);
+              renderWatch();
+              return;
+            }
+
+            wState.openRepliesIds.add(parentId);
+            if (!wState.repliesMap.has(parentId)) {
+              wState.loadingRepliesIds.add(parentId);
+              renderWatch();
+              try {
+                const replies = await fetchYouTubeCommentReplies(parentId);
+                wState.repliesMap.set(parentId, replies);
+              } catch {
+                wState.repliesMap.set(parentId, []);
+              }
+              wState.loadingRepliesIds.delete(parentId);
+            }
+            renderWatch();
+          });
+        });
+
+        const loadMoreBtn = slot.querySelector('[data-yt-load-more-comments]');
+        if (loadMoreBtn) {
+          loadMoreBtn.addEventListener('click', async () => {
+            if (!hasYouTubeApiAccess() || !yt.videoId || !wState.commentsNextPageToken || wState.commentsLoadingMore) return;
+            wState.commentsLoadingMore = true;
+            renderWatch();
+            try {
+              const res = await fetchYouTubeComments(
+                yt.videoId,
+                wState.commentOrder,
+                wState.commentsNextPageToken
+              );
+              wState.comments = [...wState.comments, ...res.items];
+              wState.commentsNextPageToken = res.nextPageToken || '';
+            } catch {}
+            wState.commentsLoadingMore = false;
+            renderWatch();
+          });
+        }
       }
 
       // ===== 3-B. 실제 YouTube 채널 전용 페이지 =====
@@ -3899,12 +4619,12 @@
 
       async function loadYouTubeChannelScreen(tab, yt) {
         const targetUrl = tab.url;
-        const apiKey = getEffectiveYtApiKey();
+        const hasApi = hasYouTubeApiAccess();
         const cachedMeta = ytChannelDetailCache.get(yt.channelId);
 
         const cState = {
           meta: cachedMeta ? cachedMeta.data : null,
-          loading: Boolean(apiKey),
+          loading: Boolean(hasApi),
           videos: [],
         };
         ytTabChannelStates.set(tab.id, cState);
@@ -3935,10 +4655,10 @@
         };
 
         renderChannel();
-        if (!apiKey || !yt.channelId) return;
+        if (!hasApi || !yt.channelId) return;
 
         try {
-          const meta = await fetchYouTubeChannelMeta(yt.channelId, apiKey);
+          const meta = await fetchYouTubeChannelMeta(yt.channelId);
           if (tab.url !== targetUrl) return;
           if (meta) {
             cState.meta = meta;
@@ -3949,7 +4669,7 @@
             (meta && meta.uploadsPlaylistId) ||
             (yt.channelId.startsWith('UC') ? `UU${yt.channelId.slice(2)}` : '');
           if (uploadsId) {
-            cState.videos = await fetchYouTubeChannelVideos(uploadsId, apiKey);
+            cState.videos = await fetchYouTubeChannelVideos(uploadsId);
           }
         } catch {}
         if (tab.url !== targetUrl) return;
@@ -3960,7 +4680,7 @@
       // ===== 3-C. YouTube 검색 결과 화면 =====
       function buildYouTubeDynamicResultsHtml(tab, yt, rState) {
         const isDark = tab.isIncognito;
-        const hasApiKey = Boolean(getEffectiveYtApiKey());
+        const hasApi = hasYouTubeApiAccess();
         const apiItems = rState.apiItems || [];
         const localYtMatches = rState.localYtMatches || [];
 
@@ -4124,7 +4844,7 @@
             }">
               <div class="min-w-0">
                 <span class="text-[11px] font-semibold ${isDark ? 'text-purple-300' : 'text-red-600'}">
-                  ${hasApiKey ? 'YouTube Data API v3 검색 결과' : 'YouTube 검색 결과'}
+                  ${hasApi ? 'YouTube Data API v3 검색 결과' : 'YouTube 검색 결과'}
                 </span>
                 <h2 class="text-sm sm:text-base font-bold truncate">"${escapeHtml(yt.searchQuery)}"</h2>
               </div>
@@ -4186,7 +4906,7 @@
         const token = prev.requestToken + 1;
         const targetUrl = tab.url;
         const cleanQuery = stripSearchOperators(yt.searchQuery) || yt.searchQuery;
-        const apiKey = getEffectiveYtApiKey();
+        const hasApi = hasYouTubeApiAccess();
 
         const rState = {
           requestToken: token,
@@ -4288,10 +5008,10 @@
 
         refreshResults();
 
-        if (apiKey) {
+        if (hasApi) {
           const [sugRes, apiRes] = await Promise.allSettled([
             fetchYouTubeSuggestions(cleanQuery),
-            fetchYouTubeDataApiSearch(yt.searchQuery, state.ytSearchFilters, apiKey),
+            fetchYouTubeDataApiSearch(yt.searchQuery, state.ytSearchFilters),
           ]);
           if (rState.requestToken !== token) return;
 
@@ -4328,11 +5048,15 @@
         refreshResults();
       }
 
+      // ===== 3-D. YouTube 홈 피드 (Google 계정 맞춤 피드 + 인기 급상승) =====
       async function loadYouTubeHomeFeed(tab) {
-        const apiKey = getEffectiveYtApiKey();
-        if (!apiKey || state.ytActiveCategory === 'channels') return;
+        const oauthToken = getValidOAuthToken();
+        const hasApi = hasYouTubeApiAccess();
+        const activeCat = state.ytActiveCategory;
+        const isPersonalCat = ['for_you', 'subscriptions', 'liked', 'my_playlists'].includes(activeCat);
 
-        const catObj = YT_CATEGORIES.find((c) => c.id === state.ytActiveCategory) || YT_CATEGORIES[0];
+        if (!hasApi || activeCat === 'channels') return;
+
         const prev = ytTabHomeStates.get(tab.id) || { requestToken: 0 };
         const token = prev.requestToken + 1;
         const targetUrl = tab.url;
@@ -4341,7 +5065,10 @@
           requestToken: token,
           loading: true,
           items: [],
+          subscriptions: [],
           error: '',
+          isPersonal: isPersonalCat,
+          catId: activeCat,
         };
         ytTabHomeStates.set(tab.id, hState);
 
@@ -4379,37 +5106,98 @@
 
           if (hState.error) {
             slot.innerHTML = `
-              <div class="rounded-2xl p-3.5 border flex flex-wrap items-center justify-between gap-2 text-xs mb-3 ${
+              <div class="rounded-2xl p-4 border flex flex-wrap items-center justify-between gap-2 text-xs mb-3 ${
                 isDark
                   ? 'bg-rose-950/40 border-rose-500/35 text-rose-200'
                   : 'bg-rose-50 border-rose-200 text-rose-700'
               }">
                 <div class="min-w-0 flex-1">
-                  <strong>YouTube Data API v3 오류:</strong> ${escapeHtml(hState.error)}
+                  <strong>불러오기 오류:</strong> ${escapeHtml(hState.error)}
                 </div>
                 <button
                   type="button"
-                  data-yt-open-api-panel
-                  class="px-3 py-1.5 rounded-xl font-semibold bg-rose-600 text-white hover:bg-rose-700 cursor-pointer shrink-0"
+                  data-yt-reauth-google
+                  class="px-3 py-1.5 rounded-xl font-semibold bg-blue-600 text-white hover:bg-blue-700 cursor-pointer shrink-0"
                 >
-                  API 키 수정
+                  Google 다시 로그인
                 </button>
               </div>
             `;
-            slot.querySelectorAll('[data-yt-open-api-panel]').forEach((btn) => {
+            slot.querySelectorAll('[data-yt-reauth-google]').forEach((btn) => {
               btn.addEventListener('click', () => {
-                state.ytApiPanelOpen = true;
-                renderTabContent(tab, false);
+                const sess = getEffectiveYtOAuth();
+                startGoogleOAuthLogin(tab, (sess && sess.user && sess.user.email) || '');
               });
             });
             return;
           }
 
-          slot.innerHTML = renderYouTubeHomeGridHtml(hState.items, isDark);
+          const subsStripHtml =
+            hState.subscriptions && hState.subscriptions.length > 0
+              ? `
+                <div class="mb-5 pb-4 border-b ${isDark ? 'border-purple-500/20' : 'border-slate-200/80'}">
+                  <div class="flex items-center justify-between mb-2.5 px-0.5">
+                    <span class="text-xs font-bold ${isDark ? 'text-purple-100' : 'text-slate-800'}">
+                      내 구독 채널 (${hState.subscriptions.length}개)
+                    </span>
+                    <span class="text-[11px] ${isDark ? 'text-purple-300/60' : 'text-slate-400'}">
+                      채널 클릭 시 해당 채널 페이지로 이동
+                    </span>
+                  </div>
+                  <div class="flex items-center gap-3 overflow-x-auto no-scrollbar py-1">
+                    ${hState.subscriptions
+                      .map(
+                        (sub) => `
+                          <button
+                            type="button"
+                            data-yt-channel="${escapeHtml(sub.channelId)}"
+                            class="group flex flex-col items-center gap-1.5 w-20 shrink-0 cursor-pointer"
+                            title="${escapeHtml(sub.title)}"
+                          >
+                            <div class="p-0.5 rounded-full ring-2 ring-transparent group-hover:ring-red-500 transition">
+                              ${renderChannelAvatarHtml(sub.avatar, sub.title, 'w-12 h-12 text-sm')}
+                            </div>
+                            <span class="text-[11px] font-medium truncate w-full text-center ${
+                              isDark ? 'text-purple-100/85 group-hover:text-white' : 'text-slate-700 group-hover:text-slate-900'
+                            }">${escapeHtml(sub.title)}</span>
+                          </button>
+                        `
+                      )
+                      .join('')}
+                  </div>
+                </div>
+              `
+              : '';
+
+          if (hState.items.length === 0) {
+            slot.innerHTML = `
+              ${subsStripHtml}
+              <div class="rounded-2xl p-6 border text-center space-y-2 ${
+                isDark ? 'bg-[#1B1828] border-purple-500/25' : 'bg-white border-slate-200/90'
+              }">
+                <p class="text-sm font-bold">표시할 맞춤 동영상이 없습니다</p>
+                <p class="text-xs ${isDark ? 'text-purple-200/70' : 'text-slate-500'}">
+                  YouTube에서 채널을 구독하거나 동영상에 좋아요를 누르면 이곳에 자동으로 표시됩니다.
+                </p>
+              </div>
+            `;
+          } else {
+            slot.innerHTML = `
+              ${subsStripHtml}
+              ${renderYouTubeHomeGridHtml(hState.items, isDark)}
+            `;
+          }
+
           slot.querySelectorAll('[data-yt-play]').forEach((btn) => {
             btn.addEventListener('click', () => {
               const videoId = btn.getAttribute('data-yt-play');
               if (videoId) navigateTab(tab, `https://www.youtube.com/watch?v=${videoId}`);
+            });
+          });
+          slot.querySelectorAll('[data-yt-playlist]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              const listId = btn.getAttribute('data-yt-playlist');
+              if (listId) navigateTab(tab, `https://www.youtube.com/playlist?list=${listId}`);
             });
           });
           slot.querySelectorAll('[data-yt-channel]').forEach((btn) => {
@@ -4429,14 +5217,43 @@
         renderHomeApiFeed();
 
         try {
-          const items = await fetchYouTubeDataApiTrending(catObj.apiCatId, apiKey);
-          if (hState.requestToken !== token) return;
-          hState.items = items;
+          if (isPersonalCat) {
+            if (!oauthToken) {
+              hState.error = 'Google 로그인 세션이 만료되었습니다. 다시 로그인해 주세요.';
+              hState.loading = false;
+              renderHomeApiFeed();
+              return;
+            }
+            if (activeCat === 'for_you') {
+              const res = await fetchMyPersonalizedForYou(oauthToken);
+              if (hState.requestToken !== token) return;
+              hState.subscriptions = res.subscriptions;
+              hState.items = res.videos;
+            } else if (activeCat === 'subscriptions') {
+              const res = await fetchMySubscriptionFeed(oauthToken);
+              if (hState.requestToken !== token) return;
+              hState.subscriptions = res.subscriptions;
+              hState.items = res.videos;
+            } else if (activeCat === 'liked') {
+              const videos = await fetchMyLikedVideos(oauthToken);
+              if (hState.requestToken !== token) return;
+              hState.items = videos;
+            } else if (activeCat === 'my_playlists') {
+              const lists = await fetchMyPlaylists(oauthToken);
+              if (hState.requestToken !== token) return;
+              hState.items = lists;
+            }
+          } else {
+            const catObj = YT_BASE_CATEGORIES.find((c) => c.id === activeCat) || YT_BASE_CATEGORIES[0];
+            const items = await fetchYouTubeDataApiTrending(catObj.apiCatId);
+            if (hState.requestToken !== token) return;
+            hState.items = items;
+          }
           hState.loading = false;
           renderHomeApiFeed();
         } catch (err) {
           if (hState.requestToken !== token) return;
-          hState.error = err && err.message ? err.message : '인기 동영상을 불러오지 못했습니다';
+          hState.error = err && err.message ? err.message : '동영상을 불러오지 못했습니다';
           hState.loading = false;
           renderHomeApiFeed();
         }
@@ -4451,32 +5268,122 @@
       function buildYouTubeViewHtml(tab, yt) {
         const isDark = tab.isIncognito;
         const hasApiKey = Boolean(getEffectiveYtApiKey());
+        const oauth = getEffectiveYtOAuth();
+        const isLoggedIn = Boolean(oauth && !oauth.expired);
+        const isExpiredSession = Boolean(oauth && oauth.expired);
         const activeFilterCount = countActiveYouTubeFilters(state.ytSearchFilters);
 
         const isWatchMode = Boolean(yt && (yt.videoId || (yt.playlistId && !yt.channelId)));
         const isChannelMode = Boolean(yt && yt.channelId);
         const isSearchMode = Boolean(yt && yt.searchQuery);
 
-        const categoryPillsHtml = YT_CATEGORIES.map((cat) => {
-          const active = state.ytActiveCategory === cat.id;
-          return `
+        const allCategories = isLoggedIn
+          ? [...YT_PERSONAL_CATEGORIES, ...YT_BASE_CATEGORIES]
+          : YT_BASE_CATEGORIES;
+
+        const categoryPillsHtml = allCategories
+          .map((cat) => {
+            const active = state.ytActiveCategory === cat.id;
+            return `
+              <button
+                type="button"
+                data-yt-cat="${cat.id}"
+                class="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer shrink-0 ${
+                  active
+                    ? isDark
+                      ? 'bg-white text-slate-900'
+                      : 'bg-slate-900 text-white'
+                    : cat.personal
+                    ? isDark
+                      ? 'bg-purple-600/25 text-purple-100 border border-purple-400/35 hover:bg-purple-600/40'
+                      : 'bg-blue-50 text-blue-700 border border-blue-200/80 hover:bg-blue-100'
+                    : isDark
+                    ? 'bg-[#211E33] text-purple-100 hover:bg-purple-500/25'
+                    : 'bg-slate-100 text-slate-800 hover:bg-slate-200'
+                }"
+              >
+                ${escapeHtml(cat.label)}
+              </button>
+            `;
+          })
+          .join('');
+
+        let googleAuthControlHtml = '';
+        if (isLoggedIn && oauth.user) {
+          googleAuthControlHtml = `
+            <div class="relative">
+              <button
+                type="button"
+                data-yt-toggle-account-menu
+                class="inline-flex items-center gap-1.5 pl-1 pr-2.5 py-1 rounded-full text-xs font-semibold border transition cursor-pointer ${
+                  isDark
+                    ? 'bg-[#221E35] border-purple-400/40 text-purple-50 hover:bg-purple-500/25'
+                    : 'bg-blue-50/90 border-blue-200 text-slate-800 hover:bg-blue-100/80'
+                }"
+              >
+                ${renderChannelAvatarHtml(oauth.user.picture, oauth.user.name, 'w-6 h-6 text-[11px]')}
+                <span class="max-w-[84px] truncate">${escapeHtml(oauth.user.name)}</span>
+              </button>
+
+              ${
+                state.ytAccountMenuOpen
+                  ? `
+                    <div class="absolute right-0 top-full mt-2 w-64 rounded-2xl border shadow-2xl p-3 z-50 animate-fade-up ${
+                      isDark
+                        ? 'bg-[#1D1A2E] border-purple-500/35 text-purple-50'
+                        : 'bg-white border-slate-200 text-slate-800'
+                    }">
+                      <div class="flex items-center gap-2.5 pb-2.5 mb-2 border-b ${
+                        isDark ? 'border-purple-500/20' : 'border-slate-100'
+                      }">
+                        ${renderChannelAvatarHtml(oauth.user.picture, oauth.user.name, 'w-9 h-9 text-sm')}
+                        <div class="min-w-0 flex-1">
+                          <div class="text-xs font-bold truncate">${escapeHtml(oauth.user.name)}</div>
+                          <div class="text-[11px] truncate ${isDark ? 'text-purple-300/65' : 'text-slate-400'}">${escapeHtml(oauth.user.email || 'Google 계정 연결됨')}</div>
+                        </div>
+                      </div>
+                      <div class="space-y-1 text-xs">
+                        <button type="button" data-yt-jump-personal="for_you" class="w-full text-left px-2.5 py-1.5 rounded-xl font-medium transition cursor-pointer ${isDark ? 'hover:bg-purple-500/20' : 'hover:bg-slate-100'}">✨ 내 맞춤 추천 피드</button>
+                        <button type="button" data-yt-jump-personal="subscriptions" class="w-full text-left px-2.5 py-1.5 rounded-xl font-medium transition cursor-pointer ${isDark ? 'hover:bg-purple-500/20' : 'hover:bg-slate-100'}">📺 구독 채널 피드</button>
+                        <button type="button" data-yt-jump-personal="liked" class="w-full text-left px-2.5 py-1.5 rounded-xl font-medium transition cursor-pointer ${isDark ? 'hover:bg-purple-500/20' : 'hover:bg-slate-100'}">👍 좋아요 표시한 동영상</button>
+                        <button type="button" data-yt-jump-personal="my_playlists" class="w-full text-left px-2.5 py-1.5 rounded-xl font-medium transition cursor-pointer ${isDark ? 'hover:bg-purple-500/20' : 'hover:bg-slate-100'}">📑 내 재생목록</button>
+                        <button type="button" data-yt-open-oauth-setup class="w-full text-left px-2.5 py-1.5 rounded-xl font-medium transition cursor-pointer ${isDark ? 'hover:bg-purple-500/20 text-purple-300' : 'hover:bg-slate-100 text-slate-600'}">⚙️ OAuth 클라이언트 ID 설정</button>
+                        <button type="button" data-yt-signout-google class="w-full text-left px-2.5 py-1.5 rounded-xl font-semibold text-rose-500 transition cursor-pointer ${isDark ? 'hover:bg-rose-500/15' : 'hover:bg-rose-50'}">로그아웃</button>
+                      </div>
+                    </div>
+                  `
+                  : ''
+              }
+            </div>
+          `;
+        } else if (isExpiredSession && oauth.user) {
+          googleAuthControlHtml = `
             <button
               type="button"
-              data-yt-cat="${cat.id}"
-              class="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer shrink-0 ${
-                active
-                  ? isDark
-                    ? 'bg-white text-slate-900'
-                    : 'bg-slate-900 text-white'
-                  : isDark
-                  ? 'bg-[#211E33] text-purple-100 hover:bg-purple-500/25'
-                  : 'bg-slate-100 text-slate-800 hover:bg-slate-200'
-              }"
+              data-yt-reauth-google
+              class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-semibold border transition cursor-pointer bg-amber-50 border-amber-300 text-amber-800 hover:bg-amber-100"
+              title="세션이 만료되었습니다. 클릭하여 다시 로그인"
             >
-              ${escapeHtml(cat.label)}
+              ${SVG.googleG('w-3.5 h-3.5')}
+              <span>${escapeHtml(oauth.user.name)} (갱신)</span>
             </button>
           `;
-        }).join('');
+        } else {
+          googleAuthControlHtml = `
+            <button
+              type="button"
+              data-yt-google-login
+              class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold border transition cursor-pointer shadow-xs ${
+                isDark
+                  ? 'bg-white text-slate-900 border-white hover:bg-purple-100'
+                  : 'bg-white text-blue-600 border-blue-200 hover:bg-blue-50'
+              }"
+            >
+              ${SVG.googleG('w-3.5 h-3.5')}
+              <span>Google 로그인</span>
+            </button>
+          `;
+        }
 
         let homeBodyHtml = '';
         if (!isWatchMode && !isChannelMode && !isSearchMode) {
@@ -4524,7 +5431,7 @@
                 ).join('')}
               </div>
             `;
-          } else if (hasApiKey) {
+          } else if (hasYouTubeApiAccess()) {
             homeBodyHtml = `<div class="yt-api-home-feed"></div>`;
           } else {
             const filteredLocal =
@@ -4551,7 +5458,6 @@
           <div class="w-full h-full flex flex-col overflow-hidden ${
             isDark ? 'bg-[#0F0F14] text-purple-50' : 'bg-white text-slate-900'
           }">
-            <!-- 실제 YouTube 상단 헤더 바 -->
             <div class="px-3 sm:px-5 py-2.5 border-b shrink-0 relative z-20 ${
               isDark ? 'bg-[#14131D] border-purple-500/20' : 'bg-white border-slate-200/90'
             }">
@@ -4570,7 +5476,7 @@
                   <span class="text-[10px] font-semibold -mt-2 ${isDark ? 'text-purple-300/70' : 'text-slate-400'}">KR</span>
                 </button>
 
-                <form class="yt-quick-form flex-1 min-w-[160px] max-w-2xl mx-auto flex items-center relative">
+                <form class="yt-quick-form flex-1 min-w-[150px] max-w-2xl mx-auto flex items-center relative">
                   <div class="flex-1 flex items-center rounded-full border overflow-hidden transition ${
                     isDark
                       ? 'bg-[#1D1B2A] border-purple-500/30 focus-within:border-purple-400'
@@ -4605,6 +5511,8 @@
                 </form>
 
                 <div class="flex items-center gap-1.5 shrink-0">
+                  ${googleAuthControlHtml}
+
                   <button
                     type="button"
                     data-yt-toggle-api-panel
@@ -4615,11 +5523,11 @@
                           : 'bg-emerald-50 border-emerald-300 text-emerald-700'
                         : isDark
                         ? 'bg-purple-600/30 border-purple-400 text-purple-100'
-                        : 'bg-amber-50 border-amber-300 text-amber-800'
+                        : 'bg-slate-100 border-slate-200 text-slate-700'
                     }"
                   >
                     ${SVG.key('w-3.5 h-3.5')}
-                    <span>${hasApiKey ? 'API 연결됨' : 'API 키 등록'}</span>
+                    <span class="hidden sm:inline">${hasApiKey ? 'API 연결됨' : 'API 키'}</span>
                   </button>
 
                   <button
@@ -4647,11 +5555,11 @@
                 </div>
               </div>
 
+              ${state.ytOAuthPanelOpen ? `<div class="max-w-[1440px] mx-auto">${buildYouTubeOAuthPanelHtml(isDark)}</div>` : ''}
               ${state.ytApiPanelOpen ? `<div class="max-w-[1440px] mx-auto">${buildYouTubeApiPanelHtml(isDark)}</div>` : ''}
               ${state.ytFiltersOpen ? `<div class="max-w-[1440px] mx-auto">${buildYouTubeFilterBarHtml(isDark)}</div>` : ''}
             </div>
 
-            <!-- 본문 영역 -->
             <div class="yt-main-scroller flex-1 overflow-y-auto thin-scrollbar p-3 sm:p-5">
               ${
                 isWatchMode
@@ -4663,29 +5571,28 @@
                   : `
                     <div class="w-full max-w-[1440px] mx-auto space-y-5 animate-fade-up">
                       ${
-                        !hasApiKey && !state.ytApiPanelOpen
+                        !isLoggedIn && !state.ytOAuthPanelOpen
                           ? `
                             <div class="rounded-2xl p-3.5 border flex flex-wrap items-center justify-between gap-2.5 ${
                               isDark
-                                ? 'bg-[#1D1A2E] border-purple-500/30 text-purple-100'
-                                : 'bg-slate-50 border-slate-200 text-slate-800'
+                                ? 'bg-gradient-to-r from-[#1D1A2E] to-[#261D3D] border-purple-500/30 text-purple-100'
+                                : 'bg-gradient-to-r from-blue-50/90 via-indigo-50/60 to-white border-blue-200/80 text-slate-800'
                             }">
                               <div class="flex items-center gap-2.5 min-w-0 flex-1">
-                                <span class="w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${
-                                  isDark ? 'bg-purple-500/25 text-purple-300' : 'bg-red-100 text-red-600'
-                                }">${SVG.key('w-4 h-4')}</span>
+                                <span class="w-8 h-8 rounded-xl bg-white shadow-xs flex items-center justify-center shrink-0">
+                                  ${SVG.googleG('w-4 h-4')}
+                                </span>
                                 <p class="text-xs leading-relaxed">
-                                  발급받으신 <strong>YouTube Data API v3 키</strong>를 등록하면 실제 한국 인기 동영상, 영상 설명, 댓글, 연관 동영상, 채널 페이지를 모두 이용할 수 있습니다.
+                                  <strong>내 구글 계정으로 로그인</strong>하면 내가 구독한 채널의 최신 영상, 취향 맞춤 추천, 좋아요 표시한 동영상과 내 재생목록을 바로 볼 수 있습니다.
                                 </p>
                               </div>
                               <button
                                 type="button"
-                                data-yt-toggle-api-panel
-                                class="px-3.5 py-1.5 rounded-full text-xs font-semibold text-white transition cursor-pointer shrink-0 ${
-                                  isDark ? 'bg-purple-600 hover:bg-purple-500' : 'bg-red-600 hover:bg-red-700'
-                                }"
+                                data-yt-google-login
+                                class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 transition cursor-pointer shrink-0 shadow-xs"
                               >
-                                API 키 지금 입력
+                                ${SVG.googleG('w-3.5 h-3.5 bg-white rounded-full p-0.5')}
+                                <span>Google 로그인 연결</span>
                               </button>
                             </div>
                           `
@@ -4836,9 +5743,94 @@
           });
         }
 
+        // Google OAuth 로그인 / 설정 이벤트
+        pane.querySelectorAll('[data-yt-google-login]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            startGoogleOAuthLogin(tab);
+          });
+        });
+
+        pane.querySelectorAll('[data-yt-reauth-google]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const sess = getEffectiveYtOAuth();
+            startGoogleOAuthLogin(tab, (sess && sess.user && sess.user.email) || '');
+          });
+        });
+
+        pane.querySelectorAll('[data-yt-toggle-account-menu]').forEach((btn) => {
+          btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            state.ytAccountMenuOpen = !state.ytAccountMenuOpen;
+            renderTabContent(tab, false);
+          });
+        });
+
+        pane.querySelectorAll('[data-yt-jump-personal]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const cat = btn.getAttribute('data-yt-jump-personal') || 'for_you';
+            state.ytAccountMenuOpen = false;
+            state.ytActiveCategory = cat;
+            if (tab.url !== 'https://www.youtube.com') {
+              navigateTab(tab, 'https://www.youtube.com');
+            } else {
+              renderTabContent(tab, false);
+            }
+          });
+        });
+
+        pane.querySelectorAll('[data-yt-open-oauth-setup]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.ytAccountMenuOpen = false;
+            state.ytOAuthPanelOpen = true;
+            state.ytApiPanelOpen = false;
+            renderTabContent(tab, false);
+          });
+        });
+
+        pane.querySelectorAll('[data-yt-close-oauth-panel]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.ytOAuthPanelOpen = false;
+            renderTabContent(tab, false);
+          });
+        });
+
+        pane.querySelectorAll('[data-yt-signout-google]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            signOutGoogleAccount(tab);
+          });
+        });
+
+        pane.querySelectorAll('[data-yt-copy-origin]').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            const origin = btn.getAttribute('data-yt-copy-origin') || '';
+            try {
+              await navigator.clipboard.writeText(origin);
+              showToast(`승인된 자바스크립트 원본 주소 복사됨: ${origin}`);
+            } catch {
+              showToast(origin);
+            }
+          });
+        });
+
+        const oauthForm = pane.querySelector('.yt-oauth-client-form');
+        const oauthInput = pane.querySelector('.yt-oauth-client-input');
+        if (oauthForm && oauthInput) {
+          oauthForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const val = oauthInput.value.trim();
+            if (!val) {
+              showToast('OAuth 클라이언트 ID를 입력해 주세요');
+              return;
+            }
+            saveYtClientId(val);
+            startGoogleOAuthLogin(tab);
+          });
+        }
+
         pane.querySelectorAll('[data-yt-toggle-api-panel]').forEach((btn) => {
           btn.addEventListener('click', () => {
             state.ytApiPanelOpen = !state.ytApiPanelOpen;
+            if (state.ytApiPanelOpen) state.ytOAuthPanelOpen = false;
             renderTabContent(tab, false);
           });
         });
@@ -5529,6 +6521,7 @@
       // ===== 6. 일반 Iframe 뷰 =====
       function renderIframeView(pane, tab) {
         const isDark = tab.isIncognito;
+
         pane.innerHTML = `
           <div class="w-full h-full flex flex-col overflow-hidden ${isDark ? 'bg-[#13131A]' : 'bg-white'}">
             <div class="px-3 py-1.5 text-[11px] border-b flex items-center justify-between gap-2 shrink-0 ${
@@ -5673,6 +6666,8 @@
         }
         state.activeIncognitoTabId = null;
         state.incognitoYtApiKey = '';
+        state.incognitoYtClientId = '';
+        state.incognitoYtOAuth = null;
         state.mode = 'normal';
         if (state.normalTabs.length === 0) {
           createTab(HOME_URL, 'normal');
@@ -5887,7 +6882,7 @@
           els.incognitoCountBadge.classList.add('hidden');
         }
 
-        els.navToolbar.className = `w-full border-b px-2 sm:px-3 py-2 flex items-center gap-1 sm:gap-2 shrink-0 relative transition-colors duration-300 ${
+        els.navToolbar.className = `w-full border-b px-2 sm:px-3 py-2 flex items-center gap-1 sm:gap-2 shrink-0 relative transition-colors duration-300 z-30 ${
           isIncognito
             ? 'bg-[#13131A] border-purple-500/20 shadow-[0_1px_3px_rgba(0,0,0,0.4)]'
             : 'bg-white border-slate-200/90 shadow-[0_1px_2px_rgba(0,0,0,0.03)]'
@@ -5901,7 +6896,7 @@
         els.forwardBtn.className = navBtnClass;
         els.reloadBtn.className = navBtnClass;
         els.homeBtn.className = navBtnClass;
-        els.videoHubBtn.className = navBtnClass;
+        els.videoHubBtn.className = `hidden sm:inline-flex ${navBtnClass}`;
         els.officialYtBtn.className = isIncognito
           ? 'p-2 rounded-xl text-red-400 hover:bg-purple-500/20 hover:text-red-300 transition cursor-pointer inline-flex items-center justify-center'
           : 'p-2 rounded-xl text-red-600 hover:bg-red-50 transition cursor-pointer inline-flex items-center justify-center';
@@ -6079,6 +7074,16 @@
         els.newTabBtn.addEventListener('click', () => createTab(HOME_URL));
         els.incognitoToggleBtn.addEventListener('click', toggleIncognitoMode);
         els.exitIncognitoBtn.addEventListener('click', exitIncognitoAndPurge);
+
+        document.addEventListener('click', (e) => {
+          if (state.ytAccountMenuOpen && !e.target.closest('[data-yt-toggle-account-menu]')) {
+            state.ytAccountMenuOpen = false;
+            const active = getActiveTab();
+            if (active && analyzeUrl(active.url).type === 'youtube') {
+              renderTabContent(active, false);
+            }
+          }
+        });
 
         els.backBtn.addEventListener('click', goBack);
         els.forwardBtn.addEventListener('click', goForward);
